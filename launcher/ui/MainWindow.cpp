@@ -380,7 +380,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         sidebarLayout->addWidget(settingsNav);
         sidebarLayout->addStretch(1);
 
-        auto* versionLabel = new QLabel(tr("Minecraft 1.21.1 · Forge"), sidebar);
+        auto* versionLabel = new QLabel(tr("Minecraft 1.21.1 · Fabric"), sidebar);
         versionLabel->setObjectName(QStringLiteral("kilmorVersion"));
         sidebarLayout->addWidget(versionLabel);
 
@@ -416,7 +416,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         launchBar->setObjectName(QStringLiteral("kilmorLaunchBar"));
         auto* launchLayout = new QHBoxLayout(launchBar);
         launchLayout->setContentsMargins(0, 0, 0, 0);
-        auto* launchHint = new QLabel(tr("СЕРВЕР: 89.248.236.150:27115  ·  FORGE 1.21.1"), launchBar);
+        auto* launchHint = new QLabel(tr("СЕРВЕР: 89.248.236.150:27115  ·  FABRIC 1.21.1"), launchBar);
         launchHint->setObjectName(QStringLiteral("kilmorLaunchHint"));
         auto* launchButton = new QPushButton(tr("ИГРАТЬ"), launchBar);
         launchButton->setObjectName(QStringLiteral("kilmorMainPlayButton"));
