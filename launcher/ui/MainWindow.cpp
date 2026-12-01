@@ -39,6 +39,7 @@
  */
 
 #include "Application.h"
+#include "LaunchController.h"
 #include "BuildConfig.h"
 #include "FileSystem.h"
 
@@ -379,11 +380,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         sidebarLayout->addWidget(settingsNav);
         sidebarLayout->addStretch(1);
 
-        auto* versionLabel = new QLabel(tr("Minecraft 1.21.1 · Fabric"), sidebar);
+        auto* versionLabel = new QLabel(tr("Minecraft 1.21.1 · Forge"), sidebar);
         versionLabel->setObjectName(QStringLiteral("kilmorVersion"));
         sidebarLayout->addWidget(versionLabel);
 
-        connect(playNav, &QPushButton::clicked, ui->actionLaunchInstance, &QAction::trigger);
+        auto launchKilmorRPG = [this] {
+            if (!m_selectedInstance) {
+                QMessageBox::information(this, tr("KilmorRPG"),
+                                         tr("Сначала выберите установленную сборку Minecraft 1.21.1 с Forge."));
+                return;
+            }
+
+            // Always start with a local/offline player profile and connect directly to the KilmorRPG server.
+            auto* instanceSettings = m_selectedInstance->settings();
+            instanceSettings->set("JoinServerOnLaunch", true);
+            instanceSettings->set("JoinServerOnLaunchAddress", QStringLiteral("89.248.236.150:27115"));
+
+            if (!APPLICATION->launch(m_selectedInstance, LaunchMode::Offline)) {
+                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось запустить выбранную сборку."));
+            }
+        };
+        connect(playNav, &QPushButton::clicked, this, launchKilmorRPG);
         connect(newsNav, &QPushButton::clicked, this, &MainWindow::on_actionMoreNews_triggered);
         connect(profileNav, &QPushButton::clicked, this, &MainWindow::on_actionManageAccounts_triggered);
         connect(settingsNav, &QPushButton::clicked, this, &MainWindow::on_actionSettings_triggered);
@@ -399,13 +416,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         launchBar->setObjectName(QStringLiteral("kilmorLaunchBar"));
         auto* launchLayout = new QHBoxLayout(launchBar);
         launchLayout->setContentsMargins(0, 0, 0, 0);
-        auto* launchHint = new QLabel(tr("Выберите профиль сборки и отправляйтесь в приключение"), launchBar);
+        auto* launchHint = new QLabel(tr("СЕРВЕР: 89.248.236.150:27115  ·  FORGE 1.21.1"), launchBar);
         launchHint->setObjectName(QStringLiteral("kilmorLaunchHint"));
         auto* launchButton = new QPushButton(tr("ИГРАТЬ"), launchBar);
         launchButton->setObjectName(QStringLiteral("kilmorMainPlayButton"));
         launchButton->setMinimumSize(210, 54);
         launchButton->setCursor(Qt::PointingHandCursor);
-        connect(launchButton, &QPushButton::clicked, ui->actionLaunchInstance, &QAction::trigger);
+        connect(launchButton, &QPushButton::clicked, this, launchKilmorRPG);
         launchLayout->addWidget(launchHint, 1);
         launchLayout->addWidget(launchButton);
         contentLayout->addWidget(launchBar);
