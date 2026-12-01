@@ -68,6 +68,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QFrame>
 #include <QVBoxLayout>
@@ -468,7 +469,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             updateKilmorProfile();
         };
 
-        auto launchKilmorRPG = [this] {
+        auto launchKilmorRPG = [this, editKilmorProfile] {
+            QString playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+            if (playerName.isEmpty()) {
+                editKilmorProfile();
+                playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+                if (playerName.isEmpty()) {
+                    return;
+                }
+            }
+
             // Always target the dedicated KilmorRPG instance, never an unrelated local instance.
             BaseInstance* kilmorInstance = nullptr;
             for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
