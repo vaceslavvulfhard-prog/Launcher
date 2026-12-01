@@ -167,3 +167,116 @@ QWidget#centralWidget {
 QFrame#kilmorSidebar {
     background-color: rgba(24, 15, 34, 205);
 }
+
+
+/* KilmorRPG dedicated home screen */
+QWidget#kilmorContent {
+    background: transparent;
+}
+QFrame#kilmorSidebar {
+    background-color: rgba(18, 11, 27, 222);
+    border-right: 1px solid rgba(187, 142, 223, 150);
+}
+QLabel#kilmorEyebrow {
+    color: #d3b1ee;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+QLabel#kilmorBrand {
+    color: #fff5ff;
+    font-size: 29px;
+    font-weight: 900;
+}
+QLabel#kilmorSubtitle {
+    color: #c19adf;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 3px;
+}
+QPushButton#kilmorNavButton {
+    text-align: left;
+    padding: 10px 15px;
+    color: #f4eaff;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #51405d, stop:0.14 #3b2d46, stop:0.86 #292032, stop:1 #1d1725);
+    border: 1px solid #80649a;
+    border-top-color: #b49ac8;
+    border-bottom: 3px solid #17111d;
+    border-radius: 4px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+QPushButton#kilmorNavButton:hover {
+    background-color: #624777;
+    border-color: #d1a6f0;
+}
+QPushButton#kilmorNavButton:pressed {
+    padding-top: 12px;
+    border-bottom-width: 1px;
+}
+QLabel#kilmorServerChip {
+    color: #e4d3f2;
+    background-color: rgba(22, 14, 31, 205);
+    border: 1px solid rgba(154, 111, 187, 170);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 700;
+}
+QPushButton#kilmorProfileButton {
+    color: #f5eaff;
+    background-color: rgba(35, 23, 48, 230);
+    border: 1px solid #a77dc6;
+    border-radius: 4px;
+    padding: 9px 16px;
+    font-weight: 800;
+}
+QPushButton#kilmorProfileButton:hover {
+    background-color: #624777;
+    border-color: #e0b9ff;
+}
+QFrame#kilmorFooter {
+    background-color: rgba(20, 13, 30, 226);
+    border: 1px solid #8a64a7;
+    border-top: 2px solid #c09bdd;
+    border-radius: 5px;
+}
+QLabel#kilmorFooterCaption {
+    color: #b99dce;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+QLabel#kilmorBuildLabel {
+    color: #fff4ff;
+    font-size: 14px;
+    font-weight: 800;
+}
+QLabel#kilmorVersion {
+    color: #c0a7d2;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+QPushButton#kilmorMainPlayButton {
+    color: #fffaff;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #9c76b7, stop:0.12 #765393, stop:0.8 #432a58, stop:1 #291a35);
+    border: 2px solid #d5b1ef;
+    border-top-color: #f0d9ff;
+    border-bottom: 4px solid #17101f;
+    border-radius: 5px;
+    padding: 9px 26px;
+}
+QPushButton#kilmorMainPlayButton:hover {
+    background-color: #8055a1;
+    border-color: #f0d9ff;
+}
+QPushButton#kilmorMainPlayButton:pressed {
+    padding-top: 12px;
+    border-bottom-width: 1px;
+}
