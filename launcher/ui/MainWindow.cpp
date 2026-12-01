@@ -157,6 +157,7 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    APPLICATION->settings()->getOrRegisterSetting(QStringLiteral("KilmorPlayerName"), QString());
 
     // Apply the bundled KilmorRPG home-screen theme and scene artwork.
     QFile kilmorThemeFile(QStringLiteral(":/kilmorrpg/themeStyle.qss"));
@@ -441,9 +442,30 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         contentLayout->addWidget(footer);
 
         auto updateKilmorProfile = [profileButton] {
-            auto account = APPLICATION->accounts()->defaultAccount();
-            profileButton->setText(account ? QObject::tr("ИГРОК: %1").arg(account->displayName())
-                                           : QObject::tr("ВЫБРАТЬ ПРОФИЛЬ"));
+            const QString playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+            profileButton->setText(playerName.isEmpty() ? QObject::tr("ВЫБРАТЬ НИК") :
+                                                          QObject::tr("ИГРОК: %1").arg(playerName));
+        };
+
+        auto editKilmorProfile = [this, updateKilmorProfile] {
+            bool accepted = false;
+            const QString currentName = APPLICATION->settings()->get("KilmorPlayerName").toString();
+            const QString playerName = QInputDialog::getText(
+                this, tr("Профиль KilmorRPG"), tr("Введите игровой ник (3–16 символов: латинские буквы, цифры и _):"),
+                QLineEdit::Normal, currentName, &accepted).trimmed();
+            if (!accepted) {
+                return;
+            }
+
+            static const QRegularExpression nicknamePattern(QStringLiteral("^[A-Za-z0-9_]{3,16}$"));
+            if (!nicknamePattern.match(playerName).hasMatch()) {
+                QMessageBox::warning(this, tr("Некорректный ник"),
+                                     tr("Используйте от 3 до 16 символов: латинские буквы, цифры и нижнее подчёркивание."));
+                return;
+            }
+
+            APPLICATION->settings()->set("KilmorPlayerName", playerName);
+            updateKilmorProfile();
         };
 
         auto launchKilmorRPG = [this] {
@@ -507,13 +529,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(playNav, &QPushButton::clicked, this, launchKilmorRPG);
         connect(launchButton, &QPushButton::clicked, this, launchKilmorRPG);
         connect(newsNav, &QPushButton::clicked, this, &MainWindow::on_actionMoreNews_triggered);
-        connect(profileNav, &QPushButton::clicked, this, &MainWindow::on_actionManageAccounts_triggered);
-        connect(profileButton, &QPushButton::clicked, this, &MainWindow::on_actionManageAccounts_triggered);
+        connect(profileNav, &QPushButton::clicked, this, editKilmorProfile);
+        connect(profileButton, &QPushButton::clicked, this, editKilmorProfile);
         connect(settingsNav, &QPushButton::clicked, this, &MainWindow::on_actionSettings_triggered);
-
-        connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, this, updateKilmorProfile);
-        connect(APPLICATION->accounts(), &AccountList::listActivityChanged, this, updateKilmorProfile);
-        connect(APPLICATION->accounts(), &AccountList::listChanged, this, updateKilmorProfile);
         updateKilmorProfile();
 
         ui->horizontalLayout->addWidget(sidebar, 0);
