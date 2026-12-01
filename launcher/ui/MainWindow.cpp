@@ -135,6 +135,9 @@
 
 #include "InstanceCopyTask.h"
 #include "InstanceDirUpdate.h"
+#include "minecraft/VanillaInstanceCreationTask.h"
+#include "meta/Index.h"
+#include "meta/VersionList.h"
 
 #include "Json.h"
 
@@ -444,21 +447,61 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         };
 
         auto launchKilmorRPG = [this] {
-            if (!m_selectedInstance) {
-                QMessageBox::information(
-                    this, tr("KilmorRPG"),
-                    tr("Сборка KilmorRPG ещё не установлена.\n\nНа следующем этапе добавлю автоматическую установку Minecraft 1.21.1, Fabric и файлов сервера."));
+            // Always target the dedicated KilmorRPG instance, never an unrelated local instance.
+            BaseInstance* kilmorInstance = nullptr;
+            for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
+                auto* candidate = APPLICATION->instances()->at(i);
+                if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
+                    kilmorInstance = candidate;
+                    break;
+                }
+            }
+
+            if (kilmorInstance) {
+                if (m_selectedInstance != kilmorInstance) {
+                    setSelectedInstanceById(kilmorInstance->id());
+                }
+            } else {
+                auto minecraftVersions = APPLICATION->metadataIndex()->get("net.minecraft");
+                auto fabricVersions = APPLICATION->metadataIndex()->get("net.fabricmc.fabric-loader");
+                if (!minecraftVersions || !fabricVersions) {
+                    QMessageBox::warning(this, tr("KilmorRPG"),
+                                         tr("Не удалось получить список версий Minecraft или Fabric. Проверьте подключение к интернету."));
+                    return;
+                }
+
+                minecraftVersions->waitToLoad();
+                auto minecraftVersion = minecraftVersions->getVersion("1.21.1");
+                fabricVersions->waitToLoad();
+                auto fabricVersion = fabricVersions->getRecommendedForParent("net.minecraft", "1.21.1");
+                if (!fabricVersion) {
+                    fabricVersion = fabricVersions->getLatestForParent("net.minecraft", "1.21.1");
+                }
+
+                if (!minecraftVersion || !fabricVersion) {
+                    QMessageBox::warning(this, tr("KilmorRPG"),
+                                         tr("В метаданных не найдена совместимая связка Minecraft 1.21.1 и Fabric."));
+                    return;
+                }
+
+                auto* creationTask = new VanillaCreationTask(
+                    minecraftVersion, QStringLiteral("net.fabricmc.fabric-loader"), fabricVersion);
+                creationTask->setName(QStringLiteral("KilmorRPG"));
+                creationTask->setGroup(QString());
+                creationTask->setIcon(QStringLiteral("fabricmc"));
+                instanceFromInstanceTask(creationTask);
                 return;
             }
 
-            // Start with a local/offline player profile and connect directly to the KilmorRPG server.
-            auto* instanceSettings = m_selectedInstance->settings();
-            instanceSettings->set("JoinServerOnLaunch", true);
-            instanceSettings->set("JoinServerOnLaunchAddress", QStringLiteral("89.248.236.150:27115"));
-
-            if (!APPLICATION->launch(m_selectedInstance, LaunchMode::Offline)) {
-                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось запустить установленную сборку."));
+            if (!m_selectedInstance) {
+                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось выбрать профиль KilmorRPG после установки."));
+                return;
             }
+
+            // The pack synchronizer is added in the next implementation stage.
+            QMessageBox::information(
+                this, tr("KilmorRPG"),
+                tr("Основа Minecraft 1.21.1 + Fabric готова.\n\nСледующий этап — установить и проверить моды и конфигурацию сервера. До завершения синхронизации запуск пока отключён."));
         };
 
         connect(playNav, &QPushButton::clicked, this, launchKilmorRPG);
