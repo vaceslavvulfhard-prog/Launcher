@@ -173,6 +173,14 @@ std::unique_ptr<MinecraftInstance> ModrinthCreationTask::createInstance()
         return nullptr;
     }
 
+    // KilmorRPG must never replace a working client instance with a pack for
+    // another Minecraft version or a different mod loader.
+    if (name() == QStringLiteral("KilmorRPG") &&
+        (m_minecraft_version != QStringLiteral("1.21.1") || m_fabric_version.isEmpty())) {
+        setError(tr("The KilmorRPG client pack must use Minecraft 1.21.1 and Fabric Loader."));
+        return nullptr;
+    }
+
     // Keep index file in case we need it some other time (like when changing versions)
     QString newIndexPlace(FS::PathCombine(parentFolder, "modrinth.index.json"));
     FS::ensureFilePathExists(newIndexPlace);
