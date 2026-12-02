@@ -13,6 +13,8 @@ set(Launcher_DisplayName "KilmorRPG")
 set(Launcher_AppID "io.github.elyprismlauncher.ElyPrismLauncher")
 set(Launcher_Domain "pineconemc.ru")
 set(Launcher_Git "https://github.com/vaceslavvulfhard-prog/Launcher")
+set(Launcher_KilmorRPG_Pack_URL "https://github.com/vaceslavvulfhard-prog/Launcher/releases/latest/download/KilmorRPG.mrpack" CACHE STRING "HTTPS URL of the published KilmorRPG Modrinth client pack.")
+set(Launcher_KilmorRPG_Pack_URL "${Launcher_KilmorRPG_Pack_URL}" PARENT_SCOPE)
 
 set(Launcher_Name "${Launcher_CommonName}" PARENT_SCOPE)
 set(Launcher_DisplayName "${Launcher_DisplayName}" PARENT_SCOPE)
