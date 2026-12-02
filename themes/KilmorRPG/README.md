@@ -1,39 +1,33 @@
 # KilmorRPG launcher
 
-This branch contains the dedicated KilmorRPG launcher work. It reuses the existing Minecraft runtime and packaging pipeline while replacing the player-facing start screen.
+This branch contains the dedicated KilmorRPG launcher. It reuses the established Minecraft runtime and the native Modrinth pack importer while replacing the player-facing start screen.
 
 ## Home screen
 
 - Dedicated KilmorRPG start screen instead of the visible Prism instance browser.
 - Left navigation for Play, News, Profile and Settings.
-- Top-right local player nickname and server address.
+- Local player nickname entry and server address.
 - Bottom version/build panel and large Play control.
-- Existing scene art is loaded by the current Qt resource bundle when the CI artwork asset is available.
+- Amethyst/stone styling and the bundled scene background resource.
 
-## Local player profile
+## One-click setup and play
 
-The player can set a nickname from the Profile button. The selected nickname is stored in the launcher's settings and checked against the standard 3–16 character Minecraft name pattern. Pressing Play asks for a nickname when none has been saved.
+The player enters a local nickname once. Pressing Play downloads and imports the current `KilmorRPG.mrpack` release, creates or updates the dedicated KilmorRPG profile, verifies that the pack contains Minecraft 1.21.1 and Fabric, then launches in local/offline profile mode and joins the configured server.
 
-## First-run game profile
+Pack updates are performed before launch. The Modrinth pack format supplies file hashes and the existing importer verifies downloaded files (SHA-512), downloads changed files, preserves unchanged managed files, applies client overrides and removes files that were part of the previous managed pack but are no longer present.
 
-Pressing Play checks for a dedicated KilmorRPG instance. If it is missing, the launcher creates one using Minecraft 1.21.1 and a Fabric loader version compatible with that Minecraft version. The user does not need to choose a game version or mod loader manually.
+## Client pack publication is still pending
 
-The profile bootstrap uses the launcher's existing task and version metadata systems.
+The pack URL is configured as:
 
-## Not finished yet
+`https://github.com/vaceslavvulfhard-prog/Launcher/releases/latest/download/KilmorRPG.mrpack`
 
-- Client modpack synchronization is not implemented. Launch is deliberately blocked until the correct mods and configuration have been synchronized.
-- The versioned pack manifest and a stable download location still need to be connected.
-- Windows build verification against the latest source changes is pending.
-- The original background asset is fetched by the build workflow from its configured Google Drive asset; the workflow still needs a fresh successful run to verify it.
+There are currently no published GitHub Releases in the repository. The first public release must include the real client pack asset named exactly `KilmorRPG.mrpack`. Until that asset exists, a clean installation cannot finish the pack download and the launcher will not start the game with an incomplete client.
 
-## Windows packaging
+See [kilmorrpg-pack/README.md](../../kilmorrpg-pack/README.md) for the required pack format and release steps.
 
-The Windows setup executable is configured to be named KilmorRPG-Setup.exe and the default install directory is KilmorRPG. The internal executable currently retains the upstream ElyPrismLauncher binary name while the display name is KilmorRPG.
+## Windows packaging and verification
 
-## Implementation stages
+The Windows setup executable is configured as `KilmorRPG-Setup.exe` and the default install directory is KilmorRPG. The internal executable currently retains the upstream ElyPrismLauncher binary name while the display name is KilmorRPG.
 
-1. Dedicated KilmorRPG home screen — source changes committed.
-2. Local nickname entry and automatic Minecraft 1.21.1 + Fabric profile creation — source changes committed.
-3. Versioned modpack manifest, file downloads, SHA-256 verification and stale-file cleanup — pending.
-4. Windows installer build and clean-install testing — pending.
+The latest source changes still need a Windows CI build and a clean-install test. No new installer binary has yet been verified.
