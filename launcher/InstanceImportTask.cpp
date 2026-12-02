@@ -402,19 +402,11 @@ void InstanceImportTask::processModrinth()
 {
     shared_qobject_ptr<ModrinthCreationTask> inst_creation_task = nullptr;
     if (!m_extra_info.isEmpty()) {
-        auto pack_id_it = m_extra_info.constFind("pack_id");
-        Q_ASSERT(pack_id_it != m_extra_info.constEnd());
-        auto pack_id = pack_id_it.value();
-
-        QString pack_version_id;
-        auto pack_version_id_it = m_extra_info.constFind("pack_version_id");
-        if (pack_version_id_it != m_extra_info.constEnd())
-            pack_version_id = pack_version_id_it.value();
-
-        QString original_instance_id;
-        auto original_instance_id_it = m_extra_info.constFind("original_instance_id");
-        if (original_instance_id_it != m_extra_info.constEnd())
-            original_instance_id = original_instance_id_it.value();
+        // A direct .mrpack download has no Modrinth project ID. The launcher can
+        // still update an existing KilmorRPG instance by its local instance ID.
+        const QString pack_id = m_extra_info.value("pack_id");
+        const QString pack_version_id = m_extra_info.value("pack_version_id");
+        const QString original_instance_id = m_extra_info.value("original_instance_id");
 
         inst_creation_task =
             makeShared<ModrinthCreationTask>(m_stagingPath, m_globalSettings, m_parent, pack_id, pack_version_id, original_instance_id);
