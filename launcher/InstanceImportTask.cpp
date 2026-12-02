@@ -167,6 +167,18 @@ void InstanceImportTask::processZipPack()
         emitFailed(tr("Unable to open supplied modpack zip file."));
         return;
     }
+    // Some MultiMC exports (including KilmorRPG source packs) also contain
+    // a nested CurseForge manifest. Prefer the Flame installer when both
+    // metadata formats are present, otherwise MultiMC would create a NullInstance.
+    if (m_modpackType == ModpackType::MultiMC && !root.isEmpty()) {
+        const QString flameManifest = FS::PathCombine(root, "flame/manifest.json");
+        auto manifestFile = packZip.goToFile(flameManifest);
+        if (manifestFile) {
+            qDebug() << "Hybrid MultiMC/Flame pack detected:" << flameManifest;
+            m_modpackType = ModpackType::Flame;
+        }
+    }
+
     if (m_modpackType == ModpackType::Unknown) {
         emitFailed(tr("Archive does not contain a recognized modpack type."));
         return;
@@ -228,6 +240,29 @@ void InstanceImportTask::extractFinished()
                 logWarning(tr("Could not fix permissions for %1").arg(filepath));
             } else {
                 qDebug() << "Fixed" << filepath;
+            }
+        }
+    }
+
+    // Normalize the hybrid MultiMC/CurseForge export layout before
+    // handing it to FlameCreationTask. The Flame importer expects manifest.json
+    // at the staging root and the manifest's overrides directory at "overrides".
+    if (m_modpackType == ModpackType::Flame) {
+        const QString rootManifest = FS::PathCombine(m_stagingPath, "manifest.json");
+        const QString nestedManifest = FS::PathCombine(m_stagingPath, "flame/manifest.json");
+        if (!QFileInfo::exists(rootManifest) && QFileInfo::exists(nestedManifest)) {
+            if (!FS::move(nestedManifest, rootManifest)) {
+                emitFailed(tr("Could not prepare the embedded CurseForge manifest."));
+                return;
+            }
+        }
+
+        const QString minecraftPath = FS::PathCombine(m_stagingPath, "minecraft");
+        const QString overridesPath = FS::PathCombine(m_stagingPath, "overrides");
+        if (QFileInfo(minecraftPath).isDir() && !QFileInfo::exists(overridesPath)) {
+            if (!FS::move(minecraftPath, overridesPath)) {
+                emitFailed(tr("Could not prepare the modpack overrides directory."));
+                return;
             }
         }
     }
@@ -367,19 +402,11 @@ void InstanceImportTask::processModrinth()
 {
     shared_qobject_ptr<ModrinthCreationTask> inst_creation_task = nullptr;
     if (!m_extra_info.isEmpty()) {
-        auto pack_id_it = m_extra_info.constFind("pack_id");
-        Q_ASSERT(pack_id_it != m_extra_info.constEnd());
-        auto pack_id = pack_id_it.value();
-
-        QString pack_version_id;
-        auto pack_version_id_it = m_extra_info.constFind("pack_version_id");
-        if (pack_version_id_it != m_extra_info.constEnd())
-            pack_version_id = pack_version_id_it.value();
-
-        QString original_instance_id;
-        auto original_instance_id_it = m_extra_info.constFind("original_instance_id");
-        if (original_instance_id_it != m_extra_info.constEnd())
-            original_instance_id = original_instance_id_it.value();
+        // A direct .mrpack download has no Modrinth project ID. The launcher can
+        // still update an existing KilmorRPG instance by its local instance ID.
+        const QString pack_id = m_extra_info.value("pack_id");
+        const QString pack_version_id = m_extra_info.value("pack_version_id");
+        const QString original_instance_id = m_extra_info.value("original_instance_id");
 
         inst_creation_task =
             makeShared<ModrinthCreationTask>(m_stagingPath, m_globalSettings, m_parent, pack_id, pack_version_id, original_instance_id);

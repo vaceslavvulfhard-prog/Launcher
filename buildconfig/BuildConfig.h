@@ -167,6 +167,7 @@ class Config {
      * Metadata repository URL prefix
      */
     QString META_URL;
+    QString KILMORRPG_PACK_URL;
 
     QString GLFW_LIBRARY_NAME;
     QString OPENAL_LIBRARY_NAME;

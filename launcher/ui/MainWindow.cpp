@@ -39,6 +39,7 @@
  */
 
 #include "Application.h"
+#include "LaunchController.h"
 #include "BuildConfig.h"
 #include "FileSystem.h"
 
@@ -46,6 +47,7 @@
 #include "ui_MainWindow.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QUrl>
 #include <QUrlQuery>
@@ -66,6 +68,10 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QRegularExpression>
+#include <QPushButton>
+#include <QFrame>
+#include <QVBoxLayout>
 #include <QShortcut>
 #include <QStatusBar>
 #include <QToolBar>
@@ -130,6 +136,7 @@
 
 #include "InstanceCopyTask.h"
 #include "InstanceDirUpdate.h"
+#include "InstanceImportTask.h"
 
 #include "Json.h"
 
@@ -149,6 +156,13 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    APPLICATION->settings()->getOrRegisterSetting(QStringLiteral("KilmorPlayerName"), QString());
+
+    // Apply the bundled KilmorRPG home-screen theme and scene artwork.
+    QFile kilmorThemeFile(QStringLiteral(":/kilmorrpg/themeStyle.qss"));
+    if (kilmorThemeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        qApp->setStyleSheet(qApp->styleSheet() + QString::fromUtf8(kilmorThemeFile.readAll()));
+    }
 
     setWindowIcon(APPLICATION->logo());
     setWindowTitle(APPLICATION->applicationDisplayName());
@@ -333,7 +347,246 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
-        ui->horizontalLayout->addWidget(view);
+        // Keep the real instance model for the launch engine, but do not expose Prism's instance browser.
+        // The player sees only the dedicated KilmorRPG home screen.
+        view->hide();
+
+        auto* sidebar = new QFrame(ui->centralWidget);
+        sidebar->setObjectName(QStringLiteral("kilmorSidebar"));
+        sidebar->setMinimumWidth(218);
+        sidebar->setMaximumWidth(250);
+        auto* sidebarLayout = new QVBoxLayout(sidebar);
+        sidebarLayout->setContentsMargins(18, 28, 18, 22);
+        sidebarLayout->setSpacing(12);
+
+        auto* journeyTitle = new QLabel(tr("ПРИКЛЮЧЕНИЕ НАЧИНАЕТСЯ"), sidebar);
+        journeyTitle->setObjectName(QStringLiteral("kilmorEyebrow"));
+        auto* brandTitle = new QLabel(QStringLiteral("KilmorRPG"), sidebar);
+        brandTitle->setObjectName(QStringLiteral("kilmorBrand"));
+        auto* subtitle = new QLabel(tr("DUNGEON HEROES"), sidebar);
+        subtitle->setObjectName(QStringLiteral("kilmorSubtitle"));
+        sidebarLayout->addWidget(journeyTitle);
+        sidebarLayout->addWidget(brandTitle);
+        sidebarLayout->addWidget(subtitle);
+        sidebarLayout->addSpacing(30);
+
+        auto makeNavButton = [sidebar](const QString& text, const QString& name) {
+            auto* button = new QPushButton(text, sidebar);
+            button->setObjectName(name);
+            button->setMinimumHeight(46);
+            button->setCursor(Qt::PointingHandCursor);
+            button->setFocusPolicy(Qt::NoFocus);
+            return button;
+        };
+
+        auto* playNav = makeNavButton(tr("ИГРАТЬ"), QStringLiteral("kilmorNavButton"));
+        auto* newsNav = makeNavButton(tr("НОВОСТИ"), QStringLiteral("kilmorNavButton"));
+        auto* profileNav = makeNavButton(tr("ПРОФИЛЬ"), QStringLiteral("kilmorNavButton"));
+        auto* settingsNav = makeNavButton(tr("НАСТРОЙКИ"), QStringLiteral("kilmorNavButton"));
+        sidebarLayout->addWidget(playNav);
+        sidebarLayout->addWidget(newsNav);
+        sidebarLayout->addWidget(profileNav);
+        sidebarLayout->addWidget(settingsNav);
+        sidebarLayout->addStretch(1);
+
+        auto* versionLabel = new QLabel(tr("MINECRAFT 1.21.1\nFABRIC"), sidebar);
+        versionLabel->setObjectName(QStringLiteral("kilmorVersion"));
+        sidebarLayout->addWidget(versionLabel);
+
+        auto* content = new QWidget(ui->centralWidget);
+        content->setObjectName(QStringLiteral("kilmorContent"));
+        auto* contentLayout = new QVBoxLayout(content);
+        contentLayout->setContentsMargins(24, 20, 28, 24);
+        contentLayout->setSpacing(14);
+
+        auto* topBar = new QHBoxLayout();
+        topBar->setContentsMargins(0, 0, 0, 0);
+        topBar->addStretch(1);
+
+        auto* serverChip = new QLabel(tr("●  СЕРВЕР  89.248.236.150:27115"), content);
+        serverChip->setObjectName(QStringLiteral("kilmorServerChip"));
+        serverChip->setAlignment(Qt::AlignCenter);
+        topBar->addWidget(serverChip);
+
+        auto* profileButton = new QPushButton(tr("ВЫБРАТЬ ПРОФИЛЬ"), content);
+        profileButton->setObjectName(QStringLiteral("kilmorProfileButton"));
+        profileButton->setMinimumHeight(42);
+        profileButton->setCursor(Qt::PointingHandCursor);
+        topBar->addWidget(profileButton);
+        contentLayout->addLayout(topBar);
+
+        contentLayout->addStretch(1);
+
+        auto* footer = new QFrame(content);
+        footer->setObjectName(QStringLiteral("kilmorFooter"));
+        auto* footerLayout = new QHBoxLayout(footer);
+        footerLayout->setContentsMargins(18, 12, 14, 12);
+        footerLayout->setSpacing(18);
+
+        auto* buildInfo = new QVBoxLayout();
+        buildInfo->setSpacing(4);
+        auto* buildCaption = new QLabel(tr("ВАША СБОРКА"), footer);
+        buildCaption->setObjectName(QStringLiteral("kilmorFooterCaption"));
+        auto* buildLabel = new QLabel(tr("СБОРКА ЕЩЁ НЕ УСТАНОВЛЕНА"), footer);
+        buildLabel->setObjectName(QStringLiteral("kilmorBuildLabel"));
+        buildInfo->addWidget(buildCaption);
+        buildInfo->addWidget(buildLabel);
+        footerLayout->addLayout(buildInfo, 1);
+
+        auto* launchButton = new QPushButton(tr("ВОЙТИ В МИР"), footer);
+        launchButton->setObjectName(QStringLiteral("kilmorMainPlayButton"));
+        launchButton->setMinimumSize(230, 64);
+        launchButton->setCursor(Qt::PointingHandCursor);
+        footerLayout->addWidget(launchButton);
+        contentLayout->addWidget(footer);
+
+        auto updateKilmorProfile = [profileButton] {
+            const QString playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+            profileButton->setText(playerName.isEmpty() ? QObject::tr("ВЫБРАТЬ НИК") :
+                                                          QObject::tr("ИГРОК: %1").arg(playerName));
+        };
+
+        auto editKilmorProfile = [this, updateKilmorProfile] {
+            bool accepted = false;
+            const QString currentName = APPLICATION->settings()->get("KilmorPlayerName").toString();
+            const QString playerName = QInputDialog::getText(
+                this, tr("Профиль KilmorRPG"), tr("Введите игровой ник (3–16 символов: латинские буквы, цифры и _):"),
+                QLineEdit::Normal, currentName, &accepted).trimmed();
+            if (!accepted) {
+                return;
+            }
+
+            static const QRegularExpression nicknamePattern(QStringLiteral("^[A-Za-z0-9_]{3,16}$"));
+            if (!nicknamePattern.match(playerName).hasMatch()) {
+                QMessageBox::warning(this, tr("Некорректный ник"),
+                                     tr("Используйте от 3 до 16 символов: латинские буквы, цифры и нижнее подчёркивание."));
+                return;
+            }
+
+            APPLICATION->settings()->set("KilmorPlayerName", playerName);
+            updateKilmorProfile();
+        };
+
+        auto launchKilmorRPG = [this, editKilmorProfile] {
+            QString playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+            if (playerName.isEmpty()) {
+                editKilmorProfile();
+                playerName = APPLICATION->settings()->get("KilmorPlayerName").toString().trimmed();
+                if (playerName.isEmpty()) {
+                    return;
+                }
+            }
+
+            const QUrl packUrl(BuildConfig.KILMORRPG_PACK_URL);
+            if (!packUrl.isValid() || packUrl.scheme() != QStringLiteral("https")) {
+                QMessageBox::warning(
+                    this, tr("KilmorRPG"),
+                    tr("Ссылка на клиентскую сборку ещё не настроена. Для лаунчера нужен опубликованный файл KilmorRPG.mrpack."));
+                return;
+            }
+
+            // Only update the dedicated KilmorRPG profile; never overwrite another instance.
+            BaseInstance* existingKilmorInstance = nullptr;
+            MinecraftInstance* kilmorInstance = nullptr;
+            for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
+                auto* candidate = APPLICATION->instances()->at(i);
+                if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
+                    existingKilmorInstance = candidate;
+                    kilmorInstance = dynamic_cast<MinecraftInstance*>(candidate);
+                    break;
+                }
+            }
+            if (existingKilmorInstance && !kilmorInstance) {
+                QMessageBox::warning(
+                    this, tr("KilmorRPG"),
+                    tr("Найден профиль с именем KilmorRPG, но он не является профилем Minecraft. Переименуйте или удалите его перед установкой сборки."));
+                return;
+            }
+
+            QMap<QString, QString> extraInfo;
+            if (kilmorInstance) {
+                extraInfo.insert(QStringLiteral("original_instance_id"), kilmorInstance->id());
+            }
+
+            auto* packTask = new InstanceImportTask(packUrl, this, std::move(extraInfo));
+            packTask->setName(QStringLiteral("KilmorRPG"));
+            packTask->setGroup(QString());
+            packTask->setIcon(QStringLiteral("fabricmc"));
+            packTask->setConfirmUpdate(false);
+
+            // Wait for the import task including its staging/commit step. Only launch after a successful install/update.
+            unique_qobject_ptr<Task> wrappedTask(APPLICATION->instances()->wrapInstanceTask(packTask));
+            bool packInstalled = false;
+            connect(wrappedTask.get(), &Task::succeeded, this, [&packInstalled] { packInstalled = true; });
+            runModalTask(wrappedTask.get());
+            if (!packInstalled) {
+                return;
+            }
+
+            kilmorInstance = nullptr;
+            for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
+                auto* candidate = APPLICATION->instances()->at(i);
+                if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
+                    kilmorInstance = dynamic_cast<MinecraftInstance*>(candidate);
+                    break;
+                }
+            }
+
+            if (!kilmorInstance) {
+                QMessageBox::warning(this, tr("KilmorRPG"),
+                                     tr("Сборка установлена, но профиль KilmorRPG не удалось найти. Проверьте журнал лаунчера."));
+                return;
+            }
+
+            const auto* packProfile = kilmorInstance->getPackProfile();
+            if (!packProfile || packProfile->getComponentVersion("net.minecraft") != QStringLiteral("1.21.1") ||
+                packProfile->getComponentVersion("net.fabricmc.fabric-loader").isEmpty()) {
+                QMessageBox::warning(this, tr("Неподходящая сборка"),
+                                     tr("Клиентская сборка должна содержать Minecraft 1.21.1 и Fabric. Запуск отменён."));
+                return;
+            }
+
+            if (m_selectedInstance != kilmorInstance) {
+                setSelectedInstanceById(kilmorInstance->id());
+            }
+
+            auto* instanceSettings = kilmorInstance->settings();
+            instanceSettings->set("JoinServerOnLaunch", true);
+            instanceSettings->set("JoinServerOnLaunchAddress", QStringLiteral("89.248.236.150:27115"));
+
+            // Offline launch still requires a real local account entry in the launcher's account list.
+            // Reuse it for this nickname or create it once, then make it the selected profile.
+            auto* accounts = APPLICATION->accounts();
+            MinecraftAccountPtr offlineProfile;
+            for (int i = 0; i < accounts->count(); ++i) {
+                const auto account = accounts->at(i);
+                if (account && account->accountType() == AccountType::Offline && account->profileName() == playerName) {
+                    offlineProfile = account;
+                    break;
+                }
+            }
+
+            if (!offlineProfile) {
+                offlineProfile = MinecraftAccount::createOffline(playerName);
+                accounts->addAccount(offlineProfile);
+            }
+            accounts->setDefaultAccount(offlineProfile);
+
+            if (!APPLICATION->launch(kilmorInstance, LaunchMode::Offline)) {
+                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось запустить установленную сборку."));
+            }
+        };
+
+        connect(playNav, &QPushButton::clicked, this, launchKilmorRPG);
+        connect(launchButton, &QPushButton::clicked, this, launchKilmorRPG);
+        connect(newsNav, &QPushButton::clicked, this, &MainWindow::on_actionMoreNews_triggered);
+        connect(profileNav, &QPushButton::clicked, this, editKilmorProfile);
+        connect(profileButton, &QPushButton::clicked, this, editKilmorProfile);
+        connect(settingsNav, &QPushButton::clicked, this, &MainWindow::on_actionSettings_triggered);
+        updateKilmorProfile();
+
+        ui->horizontalLayout->addWidget(sidebar, 0);
+        ui->horizontalLayout->addWidget(content, 1);
     }
     // The cat background
     {
@@ -494,7 +747,8 @@ QMenu* MainWindow::createPopupMenu()
 }
 void MainWindow::setStatusBarVisibility(bool state)
 {
-    statusBar()->setVisible(state);
+    // The KilmorRPG home screen has its own footer and does not display Prism's status bar.
+    statusBar()->hide();
     APPLICATION->settings()->set("StatusBarVisible", state);
 }
 void MainWindow::lockToolbars(bool state)
@@ -593,9 +847,14 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
 
 void MainWindow::updateMainToolBar()
 {
-    ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
-    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
-    ui->actionCAT->setVisible(APPLICATION->settings()->get("CatButtonVisible").toBool());
+    // KilmorRPG uses its own home screen; Prism's menus and toolbars stay available
+    // through the existing dialogs/actions, but are not shown on the player-facing screen.
+    ui->menuBar->hide();
+    ui->mainToolBar->hide();
+    ui->newsToolBar->hide();
+    ui->instanceToolBar->hide();
+    statusBar()->hide();
+    ui->actionCAT->setVisible(false);
 }
 
 void MainWindow::updateLaunchButton()
@@ -1669,6 +1928,10 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
     }
     QString id = current.data(InstanceList::InstanceIDRole).toString();
     m_selectedInstance = APPLICATION->instances()->getInstanceById(id);
+    if (auto* buildLabel = findChild<QLabel*>(QStringLiteral("kilmorBuildLabel"))) {
+        buildLabel->setText(m_selectedInstance ? m_selectedInstance->name().toUpper()
+                                               : tr("СБОРКА ЕЩЁ НЕ УСТАНОВЛЕНА"));
+    }
     if (m_selectedInstance) {
         ui->instanceToolBar->setEnabled(true);
         setInstanceActionsEnabled(true);
@@ -1712,6 +1975,9 @@ void MainWindow::selectionBad()
 {
     // start by reseting everything...
     m_selectedInstance = nullptr;
+    if (auto* buildLabel = findChild<QLabel*>(QStringLiteral("kilmorBuildLabel"))) {
+        buildLabel->setText(tr("СБОРКА ЕЩЁ НЕ УСТАНОВЛЕНА"));
+    }
     m_statusLeft->setText(tr("No instance selected"));
 
     statusBar()->clearMessage();
