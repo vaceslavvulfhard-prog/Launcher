@@ -478,7 +478,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             }
 
             const QUrl packUrl(BuildConfig.KILMORRPG_PACK_URL);
-            if (!packUrl.isValid() || (packUrl.scheme() != QStringLiteral("https") && packUrl.scheme() != QStringLiteral("http"))) {
+            if (!packUrl.isValid() || packUrl.scheme() != QStringLiteral("https")) {
                 QMessageBox::warning(
                     this, tr("KilmorRPG"),
                     tr("Ссылка на клиентскую сборку ещё не настроена. Для лаунчера нужен опубликованный файл KilmorRPG.mrpack."));
