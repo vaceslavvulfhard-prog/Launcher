@@ -136,9 +136,7 @@
 
 #include "InstanceCopyTask.h"
 #include "InstanceDirUpdate.h"
-#include "minecraft/VanillaInstanceCreationTask.h"
-#include "meta/Index.h"
-#include "meta/VersionList.h"
+#include "InstanceImportTask.h"
 
 #include "Json.h"
 
@@ -479,61 +477,78 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 }
             }
 
-            // Always target the dedicated KilmorRPG instance, never an unrelated local instance.
-            BaseInstance* kilmorInstance = nullptr;
+            const QUrl packUrl(BuildConfig.KILMORRPG_PACK_URL);
+            if (!packUrl.isValid() || (packUrl.scheme() != QStringLiteral("https") && packUrl.scheme() != QStringLiteral("http"))) {
+                QMessageBox::warning(
+                    this, tr("KilmorRPG"),
+                    tr("Ссылка на клиентскую сборку ещё не настроена. Для лаунчера нужен опубликованный файл KilmorRPG.mrpack."));
+                return;
+            }
+
+            // Only update the dedicated KilmorRPG profile; never overwrite another instance.
+            MinecraftInstance* kilmorInstance = nullptr;
             for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
                 auto* candidate = APPLICATION->instances()->at(i);
                 if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
-                    kilmorInstance = candidate;
+                    kilmorInstance = dynamic_cast<MinecraftInstance*>(candidate);
                     break;
                 }
             }
 
+            QMap<QString, QString> extraInfo;
             if (kilmorInstance) {
-                if (m_selectedInstance != kilmorInstance) {
-                    setSelectedInstanceById(kilmorInstance->id());
-                }
-            } else {
-                auto minecraftVersions = APPLICATION->metadataIndex()->get("net.minecraft");
-                auto fabricVersions = APPLICATION->metadataIndex()->get("net.fabricmc.fabric-loader");
-                if (!minecraftVersions || !fabricVersions) {
-                    QMessageBox::warning(this, tr("KilmorRPG"),
-                                         tr("Не удалось получить список версий Minecraft или Fabric. Проверьте подключение к интернету."));
-                    return;
-                }
+                extraInfo.insert(QStringLiteral("original_instance_id"), kilmorInstance->id());
+            }
 
-                minecraftVersions->waitToLoad();
-                auto minecraftVersion = minecraftVersions->getVersion("1.21.1");
-                fabricVersions->waitToLoad();
-                auto fabricVersion = fabricVersions->getRecommendedForParent("net.minecraft", "1.21.1");
-                if (!fabricVersion) {
-                    fabricVersion = fabricVersions->getLatestForParent("net.minecraft", "1.21.1");
-                }
+            auto* packTask = new InstanceImportTask(packUrl, this, std::move(extraInfo));
+            packTask->setName(QStringLiteral("KilmorRPG"));
+            packTask->setGroup(QString());
+            packTask->setIcon(QStringLiteral("fabricmc"));
+            packTask->setConfirmUpdate(false);
 
-                if (!minecraftVersion || !fabricVersion) {
-                    QMessageBox::warning(this, tr("KilmorRPG"),
-                                         tr("В метаданных не найдена совместимая связка Minecraft 1.21.1 и Fabric."));
-                    return;
-                }
-
-                auto* creationTask = new VanillaCreationTask(
-                    minecraftVersion, QStringLiteral("net.fabricmc.fabric-loader"), fabricVersion);
-                creationTask->setName(QStringLiteral("KilmorRPG"));
-                creationTask->setGroup(QString());
-                creationTask->setIcon(QStringLiteral("fabricmc"));
-                instanceFromInstanceTask(creationTask);
+            // Wait for the import task including its staging/commit step. Only launch after a successful install/update.
+            unique_qobject_ptr<Task> wrappedTask(APPLICATION->instances()->wrapInstanceTask(packTask));
+            bool packInstalled = false;
+            connect(wrappedTask.get(), &Task::succeeded, this, [&packInstalled] { packInstalled = true; });
+            runModalTask(wrappedTask.get());
+            if (!packInstalled) {
                 return;
             }
 
-            if (!m_selectedInstance) {
-                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось выбрать профиль KilmorRPG после установки."));
+            kilmorInstance = nullptr;
+            for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
+                auto* candidate = APPLICATION->instances()->at(i);
+                if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
+                    kilmorInstance = dynamic_cast<MinecraftInstance*>(candidate);
+                    break;
+                }
+            }
+
+            if (!kilmorInstance) {
+                QMessageBox::warning(this, tr("KilmorRPG"),
+                                     tr("Сборка установлена, но профиль KilmorRPG не удалось найти. Проверьте журнал лаунчера."));
                 return;
             }
 
-            // The pack synchronizer is added in the next implementation stage.
-            QMessageBox::information(
-                this, tr("KilmorRPG"),
-                tr("Основа Minecraft 1.21.1 + Fabric готова.\n\nСледующий этап — установить и проверить моды и конфигурацию сервера. До завершения синхронизации запуск пока отключён."));
+            const auto* packProfile = kilmorInstance->getPackProfile();
+            if (!packProfile || packProfile->getComponentVersion("net.minecraft") != QStringLiteral("1.21.1") ||
+                packProfile->getComponentVersion("net.fabricmc.fabric-loader").isEmpty()) {
+                QMessageBox::warning(this, tr("Неподходящая сборка"),
+                                     tr("Клиентская сборка должна содержать Minecraft 1.21.1 и Fabric. Запуск отменён."));
+                return;
+            }
+
+            if (m_selectedInstance != kilmorInstance) {
+                setSelectedInstanceById(kilmorInstance->id());
+            }
+
+            auto* instanceSettings = kilmorInstance->settings();
+            instanceSettings->set("JoinServerOnLaunch", true);
+            instanceSettings->set("JoinServerOnLaunchAddress", QStringLiteral("89.248.236.150:27115"));
+
+            if (!APPLICATION->launch(kilmorInstance, LaunchMode::Offline, nullptr, nullptr, playerName)) {
+                QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось запустить установленную сборку."));
+            }
         };
 
         connect(playNav, &QPushButton::clicked, this, launchKilmorRPG);
