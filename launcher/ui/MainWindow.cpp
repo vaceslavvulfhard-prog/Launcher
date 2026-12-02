@@ -486,13 +486,21 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             }
 
             // Only update the dedicated KilmorRPG profile; never overwrite another instance.
+            BaseInstance* existingKilmorInstance = nullptr;
             MinecraftInstance* kilmorInstance = nullptr;
             for (int i = 0; i < APPLICATION->instances()->count(); ++i) {
                 auto* candidate = APPLICATION->instances()->at(i);
                 if (candidate && candidate->name() == QStringLiteral("KilmorRPG")) {
+                    existingKilmorInstance = candidate;
                     kilmorInstance = dynamic_cast<MinecraftInstance*>(candidate);
                     break;
                 }
+            }
+            if (existingKilmorInstance && !kilmorInstance) {
+                QMessageBox::warning(
+                    this, tr("KilmorRPG"),
+                    tr("Найден профиль с именем KilmorRPG, но он не является профилем Minecraft. Переименуйте или удалите его перед установкой сборки."));
+                return;
             }
 
             QMap<QString, QString> extraInfo;
