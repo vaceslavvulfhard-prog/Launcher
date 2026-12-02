@@ -554,7 +554,25 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             instanceSettings->set("JoinServerOnLaunch", true);
             instanceSettings->set("JoinServerOnLaunchAddress", QStringLiteral("89.248.236.150:27115"));
 
-            if (!APPLICATION->launch(kilmorInstance, LaunchMode::Offline, nullptr, nullptr, playerName)) {
+            // Offline launch still requires a real local account entry in the launcher's account list.
+            // Reuse it for this nickname or create it once, then make it the selected profile.
+            auto* accounts = APPLICATION->accounts();
+            MinecraftAccountPtr offlineProfile;
+            for (int i = 0; i < accounts->count(); ++i) {
+                const auto account = accounts->at(i);
+                if (account && account->accountType() == AccountType::Offline && account->profileName() == playerName) {
+                    offlineProfile = account;
+                    break;
+                }
+            }
+
+            if (!offlineProfile) {
+                offlineProfile = MinecraftAccount::createOffline(playerName);
+                accounts->addAccount(offlineProfile);
+            }
+            accounts->setDefaultAccount(offlineProfile);
+
+            if (!APPLICATION->launch(kilmorInstance, LaunchMode::Offline)) {
                 QMessageBox::warning(this, tr("KilmorRPG"), tr("Не удалось запустить установленную сборку."));
             }
         };
