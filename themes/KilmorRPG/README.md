@@ -12,7 +12,7 @@ This branch contains the dedicated KilmorRPG launcher. It reuses the established
 
 ## One-click setup and play
 
-The player enters a local nickname once. Pressing Play downloads and imports the current `KilmorRPG.mrpack` release, creates or updates the dedicated KilmorRPG profile, verifies that the pack contains Minecraft 1.21.1 and Fabric, then creates/reuses a matching local Offline account and launches the game against the configured server.
+The player enters a local nickname once. Pressing Play downloads and imports the current `KilmorRPG.mrpack` release, creates or updates the dedicated KilmorRPG profile, verifies that the pack contains Minecraft 1.21.1 and Fabric before committing the new/update profile, then creates/reuses a matching local Offline account and launches the game against the configured server.
 
 The local Offline account is saved in the launcher's account list and selected as the default profile. This prevents a clean installation with no Microsoft/Ely.by account from falling into demo mode.
 
